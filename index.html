@@ -275,7 +275,7 @@
 <header class="hero" id="top">
   <div class="wrap">
     <div class="badges">
-      <span class="badge solid">v1.43</span>
+      <span class="badge solid">v1.44</span>
       <span class="badge">用户脚本 / Userscript</span>
       <span class="badge">最近更新 2026-11-22</span>
       <span class="badge">MIT License</span>
@@ -462,7 +462,9 @@
           <tr><td>只答题，不做其他</td><td>只做答题相关，跳过 PPT / 文档 / 音视频的自动阅读。</td></tr>
           <tr><td>视频弹题自动处理</td><td>视频播放中弹出的题目自动作答。</td></tr>
           <tr><td>视频自动跳到结尾</td><td>是否把视频拖到结尾前 5 秒快速完成（默认开启）；若课程要求观看时长 ≥ 90% 导致重播，可取消勾选改为按倍速正常播完。</td></tr>
-          <tr><td>考试设置</td><td>是否自动切换</td><td>考试中是否自动切换到下一题。</td></tr>
+          <tr><td rowspan="3">考试设置</td><td>是否自动切换</td><td>考试中答完当前题是否自动切换到下一题。</td></tr>
+          <tr><td>切题后自动作答</td><td>切换（无论自动还是手动）到新题后自动解析并作答（默认开启），无需再按 AI。</td></tr>
+          <tr><td>考试自动连续答题</td><td>循环「答当前题 → 自动切下一题 → 答新题…」直到最后一题（默认关闭）；开启后全程无需再按 AI。</td></tr>
           <tr><td rowspan="3">其他参数</td><td>切换、答题间隔，单位秒</td><td>题目之间、任务切换之间的等待秒数。</td></tr>
           <tr><td>正确率达到多少自动提交</td><td>作答正确率达到该值时自动提交。</td></tr>
           <tr><td>答案相似度超过多少选择</td><td>AI 答案与选项的相似度阈值，超过即选择该项。</td></tr>
@@ -639,8 +641,9 @@
 
   <section id="changelog">
     <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>版本里程碑</h2>
-    <p class="sub">完整记录见仓库 <a href="https://github.com/Regionnor/xue-xi-tong/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>；当前版本 v1.43（2026-11-22）。v1.28–v1.35 集中修复视频播放与自动推进链路，v1.36 同步 DeepSeek 最新模型与接口地址，v1.40 修复预设下拉框回退，v1.41 把视频跳结尾改为设置页开关，v1.42 同步倍速菜单高亮，v1.43 移除遗留的反特性声明。</p>
+    <p class="sub">完整记录见仓库 <a href="https://github.com/Regionnor/xue-xi-tong/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>；当前版本 v1.44（2026-12-10）。v1.28–v1.35 集中修复视频播放与自动推进链路，v1.36 同步 DeepSeek 最新模型与接口地址，v1.40 修复预设下拉框回退，v1.41 把视频跳结尾改为设置页开关，v1.42 同步倍速菜单高亮，v1.43 移除遗留的反特性声明，v1.44 考试页新增切题自动作答与自动连续答题。</p>
     <div class="timeline">
+      <div class="tl-item key"><span class="tl-ver">v1.44</span><p>考试页新增「切题后自动作答」（默认开启）与「考试自动连续答题」（默认关闭）：切到新题自动作答，或循环答到底，全程无需再手动按 AI。</p></div>
       <div class="tl-item key"><span class="tl-ver">v1.43</span><p>移除头部从原版继承的 <code>@antifeature ads / payment</code>（公众号 / App 辅助答题、付费答题）残留声明——改良版并无这些功能；补充无广告 / 无付费的真实声明，避免脚本站误标。</p></div>
       <div class="tl-item key"><span class="tl-ver">v1.42</span><p>设速后同步点击播放器倍速菜单，解决「日志显示已设 2x、菜单仍高亮 1x」的显示不一致；找不到菜单项时回退并在日志说明。</p></div>
       <div class="tl-item key"><span class="tl-ver">v1.41</span><p>「视频自动跳到结尾」改为「设置 → 章节设置」里的可切换开关（默认开启、即时生效并持久化），不再需要改脚本常量。</p></div>
@@ -694,7 +697,7 @@
     <a href="https://scriptcat.org/zh-CN/script-show-page/8168" target="_blank" rel="noopener">ScriptCat 分流页</a>
     <a href="https://regionnor.github.io/xue-xi-tong/chaoxing-ai-answer-assistant.user.js">安装 / 更新地址</a>
   </div>
-  <div>学习通AI答题小助手（Region改良款）· 当前版本 v1.43 · 文档更新 2026-11-22 · MIT License · 基于 ScriptCat #711 改良</div>
+  <div>学习通AI答题小助手（Region改良款）· 当前版本 v1.44 · 文档更新 2026-12-10 · MIT License · 基于 ScriptCat #711 改良</div>
 </footer>
 
 <button class="top" id="topBtn" title="回到顶部" aria-label="回到顶部">
