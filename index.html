@@ -275,9 +275,9 @@
 <header class="hero" id="top">
   <div class="wrap">
     <div class="badges">
-      <span class="badge solid">v1.46</span>
+      <span class="badge solid">v1.47</span>
       <span class="badge">用户脚本 / Userscript</span>
-      <span class="badge">最近更新 2026-11-22</span>
+      <span class="badge">最近更新 2026-12-11</span>
       <span class="badge">MIT License</span>
       <span class="badge">仅超星学习通</span>
     </div>
@@ -641,8 +641,9 @@
 
   <section id="changelog">
     <h2><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>版本里程碑</h2>
-    <p class="sub">完整记录见仓库 <a href="https://github.com/Regionnor/xue-xi-tong/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>；当前版本 v1.46（2026-12-10）。v1.28–v1.35 集中修复视频播放与自动推进链路，v1.36 同步 DeepSeek 最新模型与接口地址，v1.40 修复预设下拉框回退，v1.41 把视频跳结尾改为设置页开关，v1.42 同步倍速菜单高亮，v1.43 移除遗留的反特性声明，v1.44 考试页新增切题自动作答与自动连续答题，v1.45 修复考试连续答题答完首题后停止，v1.46 修复考试切题后需手动点 AI 球才继续作答（URL 变化现会重新触发答题）。</p>
+    <p class="sub">完整记录见仓库 <a href="https://github.com/Regionnor/xue-xi-tong/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>；当前版本 v1.47（2026-12-11）。v1.28–v1.35 集中修复视频播放与自动推进链路，v1.36 同步 DeepSeek 最新模型与接口地址，v1.40 修复预设下拉框回退，v1.41 把视频跳结尾改为设置页开关，v1.42 同步倍速菜单高亮，v1.43 移除遗留的反特性声明，v1.44 考试页新增切题自动作答与自动连续答题，v1.45 修复考试连续答题答完首题后停止，v1.46 修复考试切题后需手动点 AI 球才继续作答（URL 变化现会重新触发答题），v1.47 修复考试切题（整页重载）后仍不自动作答（考试页加载后自动挂载面板）。</p>
     <div class="timeline">
+      <div class="tl-item key"><span class="tl-ver">v1.47</span><p>修复考试切题仍不自动作答：排查确认超星「切题」是 <strong>整页刷新重载</strong>（URL <code>start</code> 题序参数变化 → 页面整体重载），重载瞬间所有 DOM/URL 监听与连答循环随上下文销毁，而面板此前只有点 AI 球才挂载。现改为<strong>考试页加载后自动挂载面板并触发答题</strong>，重载到新题自动接续，无需再手动点 AI 球。</p></div>
       <div class="tl-item key"><span class="tl-ver">v1.46</span><p>修复考试切题后需手动点 AI 球才继续：超星切题是通过改变 URL（<code>start</code> 题序参数）实现的，但脚本监听 URL 变化时只刷新了标签、没重新触发答题。现改为 URL 一变即重新执行答题逻辑（带去抖与去重），并让连答循环在 URL 变化时优雅交棒给新实例。</p></div>
       <div class="tl-item key"><span class="tl-ver">v1.45</span><p>修复考试连续答题答完第一题后不再继续：此前只按题干 <code>h3</code> 判断「是否换题」，切换后 <code>h3</code> 不变被误判为没换题而停止；改用整题内容做签名，循环补日志与容错。</p></div>
       <div class="tl-item key"><span class="tl-ver">v1.44</span><p>考试页新增「切题后自动作答」（默认开启）与「考试自动连续答题」（默认关闭）：切到新题自动作答，或循环答到底，全程无需再手动按 AI。</p></div>
@@ -699,7 +700,7 @@
     <a href="https://scriptcat.org/zh-CN/script-show-page/8168" target="_blank" rel="noopener">ScriptCat 分流页</a>
     <a href="https://regionnor.github.io/xue-xi-tong/chaoxing-ai-answer-assistant.user.js">安装 / 更新地址</a>
   </div>
-  <div>学习通AI答题小助手（Region改良款）· 当前版本 v1.46 · 文档更新 2026-12-10 · MIT License · 基于 ScriptCat #711 改良</div>
+  <div>学习通AI答题小助手（Region改良款）· 当前版本 v1.47 · 文档更新 2026-12-11 · MIT License · 基于 ScriptCat #711 改良</div>
 </footer>
 
 <button class="top" id="topBtn" title="回到顶部" aria-label="回到顶部">

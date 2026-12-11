@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         学习通AI答题小助手--Region改良款
 // @namespace    https://github.com/Region
-// @version      1.46
+// @version      1.47
 // @downloadURL  https://regionnor.github.io/xue-xi-tong/chaoxing-ai-answer-assistant.user.js
 // @updateURL    https://regionnor.github.io/xue-xi-tong/chaoxing-ai-answer-assistant.user.js
 // @author       Region
@@ -7833,6 +7833,17 @@
       createLauncher();
     } catch (e) {
       console.error("[学习通AI助手] 启动按钮创建失败：", e);
+    }
+    // 考试页「切题 = 整页重载」：重载到新题后若只在点 AI 球才挂载面板，就不会自动答题。
+    // 因此在考试页（/exam-ans/exam）页面加载后自动挂载面板并触发答题逻辑，让重载后自动接续。
+    // 仅对考试页自动初始化，章节学习 / 作业等页面维持原有节奏，避免影响正常刷课体验。
+    try {
+      const href = window.location.href || "";
+      if (href.includes("/exam-ans/exam")) {
+        mountPanelOnce();
+      }
+    } catch (e) {
+      console.error("[学习通AI助手] 自动初始化考试答题失败：", e);
     }
   }, BOOTSTRAP_INTERVAL);
 
