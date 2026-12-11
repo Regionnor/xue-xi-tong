@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         学习通AI答题小助手--Region改良款
 // @namespace    https://github.com/Region
-// @version      1.46
+// @version      1.45
 // @downloadURL  https://regionnor.github.io/xue-xi-tong/chaoxing-ai-answer-assistant.user.js
 // @updateURL    https://regionnor.github.io/xue-xi-tong/chaoxing-ai-answer-assistant.user.js
 // @author       Region
@@ -7211,9 +7211,6 @@
     logStore.addLog("进入新版考试页面，开始准备答题", "primary");
     logStore.addLog("正在解析题目，请稍等", "warning");
     const examDocument = _unsafeWindow.document || document;
-    // 进入本页时记录 URL 基线：切题时 URL（含 start 参数）会变化，本实例只在 URL
-    // 未变化时工作；URL 一变，交给 URL 监听器重新触发的新实例去答新题，避免多实例打架。
-    const entryHref = window.location.href;
     const examParams = configStore.platformParams.cx.parts[1].params;
     const examParamValue = (name, fallback) => {
       const hit = examParams.find((p) => p.name === name);
@@ -7228,52 +7225,26 @@
     const intervalSec = Number(configStore.otherParams.params[0].value) || 3;
     // 当前题目签名：用整道题的内容（题干 + 选项 + 序号）来区分是否换题。
     // 不要只取 h3——考试页 h3 常只含「单选题」/题号，切题后 h3 不变会导致误判"没换题"。
-    // 全程容错：signature 只用于辅助判断，任何异常都返回特殊标记，绝不让它中止主流程。
     const normalizeSigText = (s) => String(s || "").replace(/[\s\u00a0]+/g, " ").trim();
     const questionSignature = () => {
-      try {
-        const qs = Array.from(examDocument.querySelectorAll(".questionLi"));
-        return qs.map((q) => {
-          let head = "";
-          try {
-            const h = q.querySelector("h3");
-            if (h && typeof h.innerText === "string")
-              head = normalizeSigText(h.innerText);
-            else if (h && typeof h.textContent === "string")
-              head = normalizeSigText(h.textContent);
-          } catch (e2) {
-            head = "";
-          }
-          let body = "";
-          try {
-            body = normalizeSigText(typeof q.innerText === "string" ? q.innerText : q.textContent || "");
-          } catch (e2) {
-            body = "";
-          }
-          return head + `|` + body;
-        }).join(`\u0001`) + `\u0001#count#\u0001` + qs.length;
-      } catch (e2) {
-        return "__sig_error__";
-      }
+      const qs = Array.from(examDocument.querySelectorAll(".questionLi"));
+      return qs.map((q) => {
+        const h = q.querySelector("h3");
+        const head = normalizeSigText(h instanceof HTMLElement ? (h.innerText || h.textContent) : "");
+        const body = normalizeSigText(q.innerText || q.textContent || "");
+        return head + `|` + body;
+      }).join(`\u0001`) + `\u0001#count#\u0001` + qs.length;
     };
     const answerCurrentNow = async () => {
       return new CxQuestionHandler("ks").init(() => true);
     };
     const moveToNext = () => {
       // 先尝试「下一步」（说明已到最后一题），否则调用超星切题函数。
-      try {
-        if (clickNextStepButton())
-          return "done";
-      } catch (e2) {
-        logStore.addLog(`点击下一步出错：${(e2 && e2.message) || e2}`, "danger");
-      }
-      try {
-        if (_unsafeWindow.getTheNextQuestion) {
-          _unsafeWindow.getTheNextQuestion(1);
-          return "next";
-        }
-      } catch (e3) {
-        logStore.addLog(`调用切题函数出错：${(e3 && e3.message) || e3}`, "danger");
+      if (clickNextStepButton())
+        return "done";
+      if (_unsafeWindow.getTheNextQuestion) {
+        _unsafeWindow.getTheNextQuestion(1);
+        return "next";
       }
       return "noop";
     };
@@ -7281,12 +7252,10 @@
       const deadline = Date.now() + 8e3;
       while (Date.now() < deadline) {
         await sleep(0.3);
-        if (window.location.href !== entryHref)
-          return "url";
         if (questionSignature() !== prevSig)
-          return "sig";
+          return true;
       }
-      return null;
+      return false;
     };
     // 模式一：自动连续答题——答当前题→切下一题→再答，直到最后一题。
     const autoContinueLoop = async () => {
@@ -7294,11 +7263,6 @@
       let guard = 0;
       const MAX_GUARD = 500;
       while (guard++ < MAX_GUARD) {
-        // URL 已变：说明已切到新题，交给 URL 监听器触发的新实例继续，本实例退出。
-        if (window.location.href !== entryHref) {
-          logStore.addLog("检测到页面已切换（URL 变化），交由新线程继续作答", "primary");
-          return;
-        }
         const sigBefore = questionSignature();
         // 答当前这一题，任何报错都记录后继续，避免静默卡死。
         try {
@@ -7309,11 +7273,6 @@
         }
         logStore.addLog(`第 ${guard} 轮作答结束，${intervalSec} 秒后尝试切题`, "primary");
         await sleep(intervalSec);
-        // sleep 后再次检查 URL：若已切换，交给新实例。
-        if (window.location.href !== entryHref) {
-          logStore.addLog("检测到页面已切换（URL 变化），交由新线程继续作答", "primary");
-          return;
-        }
         let move;
         try {
           move = moveToNext();
@@ -7330,12 +7289,8 @@
           return;
         }
         logStore.addLog("已请求切到下一题，等待题目变化…", "primary");
-        const change = await waitSpecChange(sigBefore);
-        if (change === "url") {
-          logStore.addLog("检测到页面已切换（URL 变化），交由新线程继续作答", "primary");
-          return;
-        }
-        if (!change) {
+        const changed = await waitSpecChange(sigBefore);
+        if (!changed) {
           logStore.addLog("切换后未检测到新题，可能已答完，停止自动连续答题", "warning");
           return;
         }
@@ -7458,33 +7413,14 @@
       const tabNameForUrl = (u) => /(studentstudy|dowork|homework|\/work|exam|mooc-ans)/i.test(u || "") ? "1" : "0";
       configStore.menuIndex = tabNameForUrl(url2);
       executeLogicByUrl(url2);
-      // 监听单页应用内的地址变化（超星部分跳转不整页刷新），地址一变就重新判定标签，
-      // 同时重新执行当前页对应逻辑（关键修复：考试切题时 URL 带 start 变化，若不重新
-      // executeLogicByUrl，切到新题后就不会自动答题——此前连答停在第一题就是这个原因）。
+      // 监听单页应用内的地址变化（超星部分跳转不整页刷新），地址一变就重新判定标签。
       let lastHref = window.location.href;
-      let lastKnownSig = "";
-      // 防止同一题在短时间内被重复触发（例如 URL 反复变化、或超星带时间戳/校验参数）。
-      const runLogicDebounced = () => {
-        const cur = lastHref;
-        const bodyText = (_unsafeWindow.document.body ? _unsafeWindow.document.body.innerText || "" : "");
-        const sig = cur + "|" + bodyText.slice(0, 120);
-        if (sig === lastKnownSig)
-          return;
-        lastKnownSig = sig;
-        executeLogicByUrl(cur);
-      };
-      let urlTimer = null;
       setInterval(() => {
         if (window.location.href === lastHref)
           return;
         lastHref = window.location.href;
         configStore.menuIndex = tabNameForUrl(lastHref);
-        // 地址已变化：清空上一次签名，确保新 URL 一定会重新触发答题逻辑。
-        lastKnownSig = "";
-        if (urlTimer)
-          clearTimeout(urlTimer);
-        urlTimer = setTimeout(runLogicDebounced, 700);
-      }, 800);
+      }, 1500);
       const tabs = vue.computed(() => [
         {
           name: "0",
