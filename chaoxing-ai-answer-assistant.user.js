@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         学习通AI答题小助手--Region改良款
 // @namespace    https://github.com/Region
-// @version      1.44
+// @version      1.43
 // @downloadURL  https://regionnor.github.io/xue-xi-tong/chaoxing-ai-answer-assistant.user.js
 // @updateURL    https://regionnor.github.io/xue-xi-tong/chaoxing-ai-answer-assistant.user.js
 // @author       Region
@@ -306,10 +306,6 @@
   const VIDEO_QUIZ_SETTING = "视频弹题自动处理";
   // 设置页开关：是否允许把视频拖到结尾前几秒快速完成（默认开启，可在「章节设置」关闭）。
   const VIDEO_AUTO_SEEK_SETTING = "视频自动跳到结尾";
-  // 考试页开关：答当前题后自动切下一题并继续答，一直到最后一题（默认开启，可在「考试设置」关闭）。
-  const EXAM_AUTO_CONTINUE_SETTING = "考试自动连续答题";
-  // 考试页开关：无论谁（自动或手动）切到下一题，都自动对新题作答（默认开启）。
-  const EXAM_ANSWER_ON_SWITCH_SETTING = "切题后自动作答";
   const OPTION_INPUTS = VIDEO_QUIZ_INPUTS;
   const visible = (element) => {
     if (!element.isConnected || !element.getClientRects().length)
@@ -697,23 +693,11 @@
               },
               {
                 name: "考试设置",
-                params: [
-                  {
-                    name: "是否自动切换",
-                    value: true,
-                    type: "boolean"
-                  },
-                  {
-                    name: EXAM_ANSWER_ON_SWITCH_SETTING,
-                    value: true,
-                    type: "boolean"
-                  },
-                  {
-                    name: EXAM_AUTO_CONTINUE_SETTING,
-                    value: false,
-                    type: "boolean"
-                  }
-                ]
+                params: [{
+                  name: "是否自动切换",
+                  value: true,
+                  type: "boolean"
+                }]
               }
             ]
           },
@@ -7210,115 +7194,10 @@
     questionStore.clearQuestion();
     logStore.addLog("进入新版考试页面，开始准备答题", "primary");
     logStore.addLog("正在解析题目，请稍等", "warning");
-    const examDocument = _unsafeWindow.document || document;
-    const examParams = configStore.platformParams.cx.parts[1].params;
-    const examParamValue = (name, fallback) => {
-      const hit = examParams.find((p) => p.name === name);
-      return hit ? hit.value : fallback;
-    };
-    // 原「是否自动切换」：答完当前题后自动前往下一题。
-    const autoSwitchLegacy = examParams[0].value !== false;
-    // 新开关：切题（无论自动还是手动）后对新题自动作答。
-    const answerOnSwitch = examParamValue(EXAM_ANSWER_ON_SWITCH_SETTING, true) !== false;
-    // 新开关：答当前题→自动切下一题→继续答，一直到最后。
-    const autoContinue = examParamValue(EXAM_AUTO_CONTINUE_SETTING, false) === true;
-    const intervalSec = Number(configStore.otherParams.params[0].value) || 3;
-    // 当前题目签名：基于题目数与题干文本，用来判断是否已切到新题。
-    const questionSignature = () => {
-      const qs = Array.from(examDocument.querySelectorAll(".questionLi"));
-      return qs.map((q) => {
-        var _a;
-        const h = q.querySelector("h3");
-        return (h && ((_a = h.innerText) != null ? _a : h.textContent) || "").trim();
-      }).join(`\u0001`) + `\u0001#count#\u0001` + qs.length;
-    };
-    const answerCurrentNow = async () => {
-      await new CxQuestionHandler("ks").init();
-    };
-    const moveToNext = () => {
-      // 先尝试「下一步」（说明已到最后一题），否则调用超星切题函数。
-      if (clickNextStepButton())
-        return "done";
-      if (_unsafeWindow.getTheNextQuestion) {
-        _unsafeWindow.getTheNextQuestion(1);
-        return "next";
-      }
-      return "noop";
-    };
-    const waitSpecChange = async (prevSig) => {
-      const deadline = Date.now() + 6e3;
-      while (Date.now() < deadline) {
-        await sleep(0.3);
-        if (questionSignature() !== prevSig)
-          return true;
-      }
-      return false;
-    };
-    // 模式一：自动连续答题——答当前题→切下一题→再答，直到最后一题。
-    const autoContinueLoop = async () => {
-      logStore.addLog(`「${EXAM_AUTO_CONTINUE_SETTING}」已开启，将自动答完全部题目`, "primary");
-      let guard = 0;
-      const MAX_GUARD = 500;
-      while (guard++ < MAX_GUARD) {
-        const sigBefore = questionSignature();
-        await answerCurrentNow();
-        await sleep(intervalSec);
-        const move = moveToNext();
-        if (move === "done") {
-          logStore.addLog("已到最后一题，正在点击下一步", "success");
-          return;
-        }
-        if (move === "noop") {
-          logStore.addLog("未找到切题入口，停止自动连续答题", "warning");
-          return;
-        }
-        const changed = await waitSpecChange(sigBefore);
-        if (!changed) {
-          logStore.addLog("切换后未检测到新题，可能已答完，停止自动连续答题", "warning");
-          return;
-        }
-      }
-      logStore.addLog("达到自动连续答题轮询上限，停止", "warning");
-    };
-    // 模式二：切题后自动作答——监听题目区变化，出现新题即作答。
-    const watchAnswerOnSwitch = async () => {
-      logStore.addLog(`「${EXAM_ANSWER_ON_SWITCH_SETTING}」已开启，切到的新题将自动作答`, "primary");
-      let lastSig = questionSignature();
-      await answerCurrentNow();
-      lastSig = questionSignature();
-      const root = examDocument.body || examDocument.documentElement;
-      if (!root)
-        return;
-      const observer = new MutationObserver(() => {
-        const sig = questionSignature();
-        if (sig === lastSig)
-          return;
-        lastSig = sig;
-        answerCurrentNow();
-      });
-      observer.observe(root, { childList: true, subtree: true, characterData: true });
-      // 若开启了旧的「自动切换」，初次答完后仍然自动前往下一题
-      //（后续切题由上面的 observer 对新题自动作答）。
-      if (autoSwitchLegacy && !autoContinue) {
-        await sleep(intervalSec);
-        if (clickNextStepButton()) {
-          logStore.addLog("已经到最后一题，正在点击下一步", "success");
-          return;
-        }
-        _unsafeWindow.getTheNextQuestion(1);
-      }
-    };
-    if (autoContinue) {
-      return autoContinueLoop();
-    }
-    if (answerOnSwitch) {
-      return watchAnswerOnSwitch();
-    }
-    // 两个新开关均关闭：保留原「一次性答题 + 可选自动切题」行为。
-    await answerCurrentNow();
-    if (autoSwitchLegacy) {
+    await new CxQuestionHandler("ks").init();
+    if (configStore.platformParams.cx.parts[1].params[0].value) {
       logStore.addLog("自动切换已开启，正在前往下一题", "success");
-      await sleep(intervalSec);
+      await sleep(configStore.otherParams.params[0].value);
       if (clickNextStepButton()) {
         logStore.addLog("已经到最后一题，正在点击下一步", "success");
         return;
