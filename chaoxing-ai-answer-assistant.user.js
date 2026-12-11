@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         学习通AI答题小助手--Region改良款
 // @namespace    https://github.com/Region
-// @version      1.45
+// @version      1.44
 // @downloadURL  https://regionnor.github.io/xue-xi-tong/chaoxing-ai-answer-assistant.user.js
 // @updateURL    https://regionnor.github.io/xue-xi-tong/chaoxing-ai-answer-assistant.user.js
 // @author       Region
@@ -7223,20 +7223,17 @@
     // 新开关：答当前题→自动切下一题→继续答，一直到最后。
     const autoContinue = examParamValue(EXAM_AUTO_CONTINUE_SETTING, false) === true;
     const intervalSec = Number(configStore.otherParams.params[0].value) || 3;
-    // 当前题目签名：用整道题的内容（题干 + 选项 + 序号）来区分是否换题。
-    // 不要只取 h3——考试页 h3 常只含「单选题」/题号，切题后 h3 不变会导致误判"没换题"。
-    const normalizeSigText = (s) => String(s || "").replace(/[\s\u00a0]+/g, " ").trim();
+    // 当前题目签名：基于题目数与题干文本，用来判断是否已切到新题。
     const questionSignature = () => {
       const qs = Array.from(examDocument.querySelectorAll(".questionLi"));
       return qs.map((q) => {
+        var _a;
         const h = q.querySelector("h3");
-        const head = normalizeSigText(h instanceof HTMLElement ? (h.innerText || h.textContent) : "");
-        const body = normalizeSigText(q.innerText || q.textContent || "");
-        return head + `|` + body;
+        return (h && ((_a = h.innerText) != null ? _a : h.textContent) || "").trim();
       }).join(`\u0001`) + `\u0001#count#\u0001` + qs.length;
     };
     const answerCurrentNow = async () => {
-      return new CxQuestionHandler("ks").init(() => true);
+      await new CxQuestionHandler("ks").init();
     };
     const moveToNext = () => {
       // 先尝试「下一步」（说明已到最后一题），否则调用超星切题函数。
@@ -7249,7 +7246,7 @@
       return "noop";
     };
     const waitSpecChange = async (prevSig) => {
-      const deadline = Date.now() + 8e3;
+      const deadline = Date.now() + 6e3;
       while (Date.now() < deadline) {
         await sleep(0.3);
         if (questionSignature() !== prevSig)
@@ -7264,22 +7261,9 @@
       const MAX_GUARD = 500;
       while (guard++ < MAX_GUARD) {
         const sigBefore = questionSignature();
-        // 答当前这一题，任何报错都记录后继续，避免静默卡死。
-        try {
-          logStore.addLog(`开始作答第 ${guard} 轮题目`, "primary");
-          await answerCurrentNow();
-        } catch (err) {
-          logStore.addLog(`作答第 ${guard} 轮出错：${(err && err.message) || err}`, "danger");
-        }
-        logStore.addLog(`第 ${guard} 轮作答结束，${intervalSec} 秒后尝试切题`, "primary");
+        await answerCurrentNow();
         await sleep(intervalSec);
-        let move;
-        try {
-          move = moveToNext();
-        } catch (err) {
-          logStore.addLog(`切题出错：${(err && err.message) || err}`, "danger");
-          return;
-        }
+        const move = moveToNext();
         if (move === "done") {
           logStore.addLog("已到最后一题，正在点击下一步", "success");
           return;
@@ -7288,13 +7272,11 @@
           logStore.addLog("未找到切题入口，停止自动连续答题", "warning");
           return;
         }
-        logStore.addLog("已请求切到下一题，等待题目变化…", "primary");
         const changed = await waitSpecChange(sigBefore);
         if (!changed) {
           logStore.addLog("切换后未检测到新题，可能已答完，停止自动连续答题", "warning");
           return;
         }
-        logStore.addLog("检测到已切换到新题，准备继续作答", "primary");
       }
       logStore.addLog("达到自动连续答题轮询上限，停止", "warning");
     };
@@ -7307,29 +7289,12 @@
       const root = examDocument.body || examDocument.documentElement;
       if (!root)
         return;
-      let answering = false;
-      let timer = null;
       const observer = new MutationObserver(() => {
-        if (timer)
-          clearTimeout(timer);
-        // 轻微去抖：等题目区稳定下来再判断，避免半加载时误判。
-        timer = setTimeout(() => {
-          if (answering)
-            return;
-          const sig = questionSignature();
-          if (sig === lastSig)
-            return;
-          lastSig = sig;
-          answering = true;
-          logStore.addLog("检测到切到新题，自动作答", "primary");
-          answerCurrentNow()
-            .catch((err) => {
-              logStore.addLog(`切题后作答出错：${err && err.message || err}`, "danger");
-            })
-            .finally(() => {
-              answering = false;
-            });
-        }, 400);
+        const sig = questionSignature();
+        if (sig === lastSig)
+          return;
+        lastSig = sig;
+        answerCurrentNow();
       });
       observer.observe(root, { childList: true, subtree: true, characterData: true });
       // 若开启了旧的「自动切换」，初次答完后仍然自动前往下一题
